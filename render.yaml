@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: deriv-digit-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: TRADING_MODE
+        value: demo          # change to 'live' for real money
+      - key: AUTO_START_TRADING
+        value: "false"       # set "true" to auto-trade on deploy
+      - key: DERIV_APP_ID
+        value: "110873"      # Deriv public app ID (safe to share)
+      - key: DEMO_API_TOKEN
+        sync: false          # enter in Render dashboard — never commit this
+      - key: LIVE_API_TOKEN
+        sync: false          # enter in Render dashboard — never commit this
+      - key: RISK_MODE
+        value: oscars_grind  # oscars_grind | dalembert | martingale
+      - key: BASE_STAKE
+        value: "1.00"

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>D3RIV-DIG1T v4 · ML Edition</title>
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#07090f;--s1:#0c0f1d;--s2:#101425;--s3:#151a2e;--border:#1c2540;--text:#e2e8f0;--muted:#4a5568;--green:#22c55e;--red:#ef4444;--blue:#3b82f6;--purple:#a855f7;--orange:#f97316;--yellow:#eab308;--cyan:#06b6d4;--teal:#14b8a6;--gd:#16a34a;--rd:#b91c1c;--bd:#1d4ed8;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;font-size:13px}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+.sidebar{background:var(--s1);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;max-height:100vh;position:sticky;top:0}
+.main{display:flex;flex-direction:column;gap:12px;padding:12px;overflow-y:auto}
+.sb-logo{padding:14px 16px;border-bottom:1px solid var(--border);font-size:15px;font-weight:800;letter-spacing:2px;color:var(--blue)}
+.sb-logo span{color:var(--green)} .sb-logo em{color:var(--purple);font-style:normal;font-size:10px;display:block;letter-spacing:3px;margin-top:2px}
+.sb-sect{padding:8px 12px;border-bottom:1px solid var(--border)}
+.sb-ttl{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+.sb-row{display:flex;justify-content:space-between;align-items:center;padding:2px 0;font-size:12px}
+.sb-lbl{color:var(--muted)}.sb-val{font-weight:600}
+.dot-row{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:11px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--red);flex-shrink:0}
+.dot.ok{background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.btn{border:none;border-radius:6px;padding:8px 12px;cursor:pointer;font-size:12px;font-weight:700;width:100%;transition:.15s;margin-bottom:4px}
+.btn:hover{opacity:.85}.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-green{background:var(--green);color:#000}.btn-red{background:var(--red);color:#fff}
+.pos{color:var(--green)}.neg{color:var(--red)}.neu{color:var(--muted)}
+.card{background:var(--s1);border:1px solid var(--border);border-radius:10px;padding:12px}
+.card-hdr{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.card-hdr .regime-badge{padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700;background:var(--s3);color:var(--muted)}
+.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.metric{background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center}
+.metric-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;margin-bottom:3px}
+.metric-val{font-size:19px;font-weight:800}
+.tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.tab{padding:4px 12px;border-radius:20px;cursor:pointer;font-size:11px;font-weight:700;border:1px solid var(--border);background:transparent;color:var(--muted);transition:.15s}
+.tab.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* freq bars */
+.freq-bars{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;align-items:end;padding-bottom:2px}
+.fc{display:flex;flex-direction:column;align-items:center;gap:2px}
+.fp{font-size:10px;font-weight:700;transition:.3s}
+.fb-w{height:65px;display:flex;align-items:flex-end;width:100%}
+.fb{width:100%;border-radius:3px 3px 0 0;min-height:3px;transition:height .4s,background .4s}
+.fd{font-size:10px;color:var(--muted);font-weight:600}
+/* heatmap */
+.hm{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.hmc{aspect-ratio:1;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;transition:background .4s}
+/* streak */
+.sk-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:5px;background:var(--s2);margin-bottom:4px}
+.sk-lbl{font-size:10px;color:var(--muted);min-width:65px}.sk-val{font-weight:800;font-size:13px}
+.sk-bw{flex:1;height:5px;background:var(--border);border-radius:2px;overflow:hidden}
+.sk-b{height:100%;border-radius:2px;transition:width .4s}
+/* dist */
+.dist-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:11px}
+.dist-bo{flex:1;height:10px;background:var(--border);border-radius:5px;overflow:hidden}
+.dist-bi{height:100%;border-radius:5px;transition:width .4s}
+/* markov */
+.mk-wrap{overflow-x:auto}
+.mk-tbl{border-collapse:collapse;width:100%;font-size:9px}
+.mk-tbl th{padding:2px 4px;color:var(--muted);text-align:center;border-bottom:1px solid var(--border)}
+.mk-tbl td{padding:2px 4px;text-align:center;border:1px solid rgba(28,37,64,.5);transition:background .4s}
+/* signals */
+.sig-list{display:flex;flex-direction:column;gap:5px}
+.sig-item{padding:7px 9px;border-radius:6px;border:1px solid var(--border);background:var(--s2)}
+.sig-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.sig-badge{padding:2px 7px;border-radius:3px;font-size:9px;font-weight:800;letter-spacing:.5px}
+.sb-diff{background:#0d2137;color:var(--blue)}.sb-even{background:#0d2b15;color:var(--green)}
+.sb-odd{background:#1e0d37;color:var(--purple)}.sb-over{background:#0d2b15;color:var(--teal)}
+.sb-under{background:#2b0d0d;color:var(--red)}.sb-match{background:#2b1a0d;color:var(--orange)}
+.sb-streak{background:#2b250d;color:var(--yellow)}.sb-markov{background:#1a0d2b;color:var(--purple)}
+.sig-ev{font-size:10px;font-weight:700}
+.ev-pos{color:var(--green)}.ev-neg{color:var(--red)}
+.sig-reason{font-size:10px;color:var(--muted);margin-top:1px}
+.sig-meta{display:flex;gap:10px;margin-top:3px;font-size:9px;color:var(--muted)}
+.cbar-w{height:3px;background:var(--border);border-radius:2px;margin-top:4px;overflow:hidden}
+.cbar{height:100%;border-radius:2px;transition:width .4s}
+/* ML panel */
+.ml-arm{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid rgba(28,37,64,.4);font-size:11px}
+.ml-name{min-width:90px;color:var(--text);font-weight:600;font-size:10px}
+.ml-n{min-width:30px;color:var(--muted);font-size:9px}
+.ml-bar-w{flex:1;height:8px;background:var(--border);border-radius:4px;overflow:hidden}
+.ml-bar{height:100%;border-radius:4px;transition:width .4s}
+.ml-pct{min-width:36px;text-align:right;font-weight:700;font-size:11px}
+/* EV indicator */
+.ev-pill{padding:2px 6px;border-radius:10px;font-size:9px;font-weight:800}
+.ev-ok{background:rgba(34,197,94,.15);color:var(--green)}.ev-no{background:rgba(239,68,68,.15);color:var(--red)}
+/* log */
+#lFeed{height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:1px}
+.fi{font-size:10px;padding:1px 0;font-family:monospace;border-bottom:1px solid rgba(28,37,64,.3)}
+.fi.error{color:var(--red)}.fi.warn{color:var(--yellow)}.fi.info{color:var(--muted)}
+/* trade table */
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{color:var(--muted);font-weight:600;text-align:left;padding:5px 7px;border-bottom:1px solid var(--border);font-size:10px}
+td{padding:5px 7px;border-bottom:1px solid rgba(28,37,64,.5)}
+tr:hover td{background:var(--s2)}
+.badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:9px;font-weight:800}
+.badge-won{background:rgba(34,197,94,.15);color:var(--green)}.badge-lost{background:rgba(239,68,68,.15);color:var(--red)}.badge-open{background:rgba(59,130,246,.15);color:var(--blue)}
+/* alert banner */
+.alert-bar{display:none;padding:7px 12px;border-radius:6px;font-size:11px;font-weight:700;text-align:center;margin-bottom:6px}
+.alert-cb{background:rgba(239,68,68,.12);border:1px solid var(--red);color:var(--red)}
+.alert-halt{background:rgba(234,179,8,.12);border:1px solid var(--yellow);color:var(--yellow)}
+/* regime indicator */
+.regime-uniform{background:rgba(74,85,104,.15);color:var(--muted)}
+.regime-mild_bias{background:rgba(59,130,246,.12);color:var(--blue)}
+.regime-strong_bias{background:rgba(34,197,94,.12);color:var(--green)}
+@media(max-width:900px){.app{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(3,1fr)}.g3,.g2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<aside class="sidebar">
+  <div class="sb-logo">D3RIV<span>•</span>DIG1T<em>ML EDITION v4</em></div>
+
+  <div class="sb-sect">
+    <div class="dot-row"><div class="dot" id="dConn"></div><span id="lConn">Disconnected</span></div>
+    <div class="dot-row"><div class="dot" id="dAuth"></div><span id="lAuth">Unauthorized</span></div>
+    <div class="dot-row"><div class="dot" id="dTrade"></div><span id="lTrade">Trading Off</span></div>
+    <div class="dot-row"><div class="dot" id="dMode" style="background:var(--cyan)"></div><span id="lMode">demo</span></div>
+    <div class="dot-row"><div class="dot" id="dML" style="background:var(--purple)"></div><span id="lML">ML learning…</span></div>
+  </div>
+
+  <div class="sb-sect">
+    <button class="btn btn-green" id="btnStart">▶ Start Trading</button>
+    <button class="btn btn-red"   id="btnStop" disabled>■ Stop Trading</button>
+    <div class="alert-bar alert-cb"   id="alertCB"></div>
+    <div class="alert-bar alert-halt" id="alertHalt"></div>
+  </div>
+
+  <div class="sb-sect">
+    <div class="sb-ttl">Risk Engine</div>
+    <div class="sb-row"><span class="sb-lbl">Mode</span><span class="sb-val" id="rMode">—</span></div>
+    <div class="sb-row"><span class="sb-lbl">Balance</span><span class="sb-val" id="rBal">—</span></div>
+    <div class="sb-row"><span class="sb-lbl">Next Stake</span><span class="sb-val" id="rStake">—</span></div>
+    <div class="sb-row"><span class="sb-lbl">Session P&L</span><span class="sb-val" id="rPnl">—</span></div>
+    <div class="sb-row"><span class="sb-lbl">Daily Loss</span><span class="sb-val" id="rDLoss">—</span></div>
+    <div class="sb-row"><span class="sb-lbl">Loss Limit</span><span class="sb-val" id="rLimit">—</span></div>
+    <div class="sb-row"><span class="sb-lbl">Trades</span><span class="sb-val" id="rTrades">—</span></div>
+    <div class="sb-row"><span class="sb-lbl">W/L streak</span><span class="sb-val" id="rWL">—</span></div>
+  </div>
+
+  <div class="sb-sect">
+    <div class="sb-ttl">Today's P&L</div>
+    <div class="sb-row"><span class="sb-lbl">Total</span><span class="sb-val" id="dTotal">0</span></div>
+    <div class="sb-row"><span class="sb-lbl">Win Rate</span><span class="sb-val" id="dWR">—</span></div>
+    <div class="sb-row"><span class="sb-lbl">Net P&L</span><span class="sb-val" id="dPnl">$0.00</span></div>
+    <div class="sb-row"><span class="sb-lbl">Avg EV/trade</span><span class="sb-val" id="dEV">—</span></div>
+  </div>
+
+  <div class="sb-sect" style="flex:1">
+    <div class="sb-ttl">System Log</div>
+    <div id="lFeed"></div>
+  </div>
+</aside>
+
+<main class="main">
+
+  <!-- METRICS -->
+  <div class="metrics">
+    <div class="metric"><div class="metric-lbl">Balance</div><div class="metric-val" id="mBal">—</div></div>
+    <div class="metric"><div class="metric-lbl">Session P&L</div><div class="metric-val" id="mPnl">—</div></div>
+    <div class="metric"><div class="metric-lbl">Win Rate</div><div class="metric-val" id="mWR">—</div></div>
+    <div class="metric"><div class="metric-lbl">Today Trades</div><div class="metric-val" id="mTrades">0</div></div>
+    <div class="metric"><div class="metric-lbl">Avg EV</div><div class="metric-val" id="mEV" style="font-size:13px">—</div></div>
+    <div class="metric"><div class="metric-lbl">ML Status</div><div class="metric-val" id="mML" style="font-size:11px">—</div></div>
+  </div>
+
+  <!-- DFA + ANALYSIS -->
+  <div class="card">
+    <div class="card-hdr">
+      📊 Dollar Printer · Digit Frequency Analysis
+      <span class="regime-badge" id="regimeBadge">—</span>
+    </div>
+    <div class="tabs" id="symTabs">
+      <button class="tab active" data-sym="R_10">Vol 10</button>
+      <button class="tab" data-sym="R_25">Vol 25</button>
+      <button class="tab" data-sym="R_50">Vol 50</button>
+      <button class="tab" data-sym="R_75">Vol 75</button>
+      <button class="tab" data-sym="R_100">Vol 100</button>
+    </div>
+    <div class="freq-bars" id="freqBars"></div>
+    <div style="margin-top:6px;font-size:10px;color:var(--muted)" id="sigReason">Waiting for ticks…</div>
+  </div>
+
+  <!-- HEATMAP | BUBBLES | PYRAMID -->
+  <div class="g3">
+    <div class="card">
+      <div class="card-hdr">🌡️ Digit Heatmap</div>
+      <div class="hm" id="hm"></div>
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:6px">
+        <span style="color:var(--red)">■ Cold ≤8%</span><span>■ Neutral</span><span style="color:var(--green)">■ Hot ≥13%</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">🫧 Hot/Cold Bubbles</div>
+      <canvas id="bubCvs" style="width:100%;height:130px;display:block"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-hdr">🔺 Pyramid Trend</div>
+      <canvas id="pyrCvs" style="width:100%;height:130px;display:block"></canvas>
+      <div style="display:flex;justify-content:space-around;font-size:9px;margin-top:4px">
+        <span style="color:var(--blue)">■ 100t</span><span style="color:var(--green)">■ 50t</span><span style="color:var(--orange)">■ 25t</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- STREAKS | DISTRIBUTION | MARKOV -->
+  <div class="g3">
+    <div class="card">
+      <div class="card-hdr">⚡ Streak Tracker</div>
+      <div class="sk-item"><span class="sk-lbl">Even / Odd</span><span class="sk-val" id="sEO">—</span><div class="sk-bw"><div class="sk-b" id="sEOb" style="background:var(--blue);width:0%"></div></div></div>
+      <div class="sk-item"><span class="sk-lbl">High / Low</span><span class="sk-val" id="sHL">—</span><div class="sk-bw"><div class="sk-b" id="sHLb" style="background:var(--purple);width:0%"></div></div></div>
+      <div class="sk-item"><span class="sk-lbl">Same Digit</span><span class="sk-val" id="sSD">—</span><div class="sk-bw"><div class="sk-b" id="sSDt" style="background:var(--orange);width:0%"></div></div></div>
+      <div id="skSig" style="font-size:10px;color:var(--yellow);margin-top:4px"></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">⚖️ Distribution</div>
+      <div class="dist-row"><span style="min-width:58px;color:var(--blue)">Low 0–4</span><div class="dist-bo"><div class="dist-bi" id="dLow" style="background:var(--blue);width:50%"></div></div><span id="dLowP" style="min-width:34px;text-align:right;font-weight:700">50%</span></div>
+      <div class="dist-row"><span style="min-width:58px;color:var(--orange)">High 5–9</span><div class="dist-bo"><div class="dist-bi" id="dHigh" style="background:var(--orange);width:50%"></div></div><span id="dHighP" style="min-width:34px;text-align:right;font-weight:700">50%</span></div>
+      <div class="dist-row"><span style="min-width:58px;color:var(--green)">Even</span><div class="dist-bo"><div class="dist-bi" id="dEven" style="background:var(--green);width:50%"></div></div><span id="dEvenP" style="min-width:34px;text-align:right;font-weight:700">50%</span></div>
+      <div class="dist-row"><span style="min-width:58px;color:var(--purple)">Odd</span><div class="dist-bo"><div class="dist-bi" id="dOdd" style="background:var(--purple);width:50%"></div></div><span id="dOddP" style="min-width:34px;text-align:right;font-weight:700">50%</span></div>
+      <div style="font-size:9px;color:var(--muted);margin-top:4px">Last 100 ticks</div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">🔗 Markov Matrix <span id="mkSz" style="color:var(--muted);font-size:9px"></span></div>
+      <div class="mk-wrap"><table class="mk-tbl" id="mkTbl"></table></div>
+    </div>
+  </div>
+
+  <!-- SIGNALS + EQUITY -->
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">⚡ AI Signals — EV Gated</div>
+      <div class="sig-list" id="sigList"><div style="color:var(--muted);font-size:11px">Collecting 100 ticks…</div></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">📈 Session Equity Curve</div>
+      <canvas id="eqChart" style="width:100%!important;max-height:110px"></canvas>
+      <div style="font-size:9px;color:var(--muted);text-align:center;margin-top:4px" id="eqNote">No trades yet</div>
+    </div>
+  </div>
+
+  <!-- ML LEARNING PANEL -->
+  <div class="card">
+    <div class="card-hdr">🧠 ML Learning Panel — Thompson Sampling Strategy Arms <span id="mlEps" style="font-size:9px;color:var(--muted);margin-left:8px"></span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div>
+        <div style="font-size:9px;color:var(--muted);margin-bottom:6px">Strategy Win Rates (posterior mean ± CI)</div>
+        <div id="mlArms"></div>
+      </div>
+      <div>
+        <div style="font-size:9px;color:var(--muted);margin-bottom:6px">Logistic Regression — Feature Weights</div>
+        <canvas id="lrChart" style="width:100%!important;max-height:120px"></canvas>
+        <div style="font-size:9px;color:var(--muted);margin-top:4px" id="lrNote">Training: 0 samples</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRADE LOG -->
+  <div class="card">
+    <div class="card-hdr">📋 Trade History — Every trade with EV & ML confidence</div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Time</th><th>Sym</th><th>Type</th><th>Strategy</th><th>Stake</th><th>EV</th><th>Win%</th><th>Profit</th><th>Result</th></tr></thead>
+        <tbody id="trTbl"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script>
+const socket = io();
+let activeSym = 'R_10';
+const ad = {};        // analysis data per symbol
+let eqChart=null, lrChart=null;
+let totalTrades=0, totalWins=0, totalEV=0;
+
+// ── Chart inits ──────────────────────────────────────────────
+function initEqChart(){
+  const ctx=document.getElementById('eqChart').getContext('2d');
+  eqChart=new Chart(ctx,{type:'line',data:{labels:[],datasets:[{label:'P&L',data:[],borderColor:'#22c55e',backgroundColor:'rgba(34,197,94,.06)',borderWidth:2,pointRadius:1,fill:true,tension:.4}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:200},plugins:{legend:{display:false}},scales:{x:{display:false},y:{grid:{color:'#1c2540'},ticks:{color:'#4a5568',font:{size:9}}}}}});
+}
+function initLrChart(){
+  const ctx=document.getElementById('lrChart').getContext('2d');
+  const labels=['Hot%','Cold%','Streak','LowRat','EvenRat','Markov','SigCnt','WinRate'];
+  lrChart=new Chart(ctx,{type:'bar',data:{labels,datasets:[{label:'weight',data:Array(8).fill(0),backgroundColor:Array(8).fill('rgba(59,130,246,.5)'),borderColor:Array(8).fill('rgba(59,130,246,1)'),borderWidth:1}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#4a5568',font:{size:8}}},y:{grid:{color:'#1c2540'},ticks:{color:'#4a5568',font:{size:8}}}}}});
+}
+function initMkTable(){
+  const t=document.getElementById('mkTbl');
+  let h='<tr><th style="background:var(--s3)">↓\→</th>';
+  for(let j=0;j<=9;j++) h+=`<th>${j}</th>`;
+  h+='</tr>';
+  for(let i=0;i<=9;i++){h+=`<tr><th style="background:var(--s3)">${i}</th>`;for(let j=0;j<=9;j++) h+=`<td id="mc_${i}_${j}">—</td>`;h+='</tr>';}
+  t.innerHTML=h;
+}
+initEqChart(); initLrChart(); initMkTable();
+
+// ── Renders ──────────────────────────────────────────────────
+function renderFreqBars(sym){
+  const f=ad[sym]?.freqMap||{};
+  const el=document.getElementById('freqBars');
+  el.innerHTML='';
+  for(let d=0;d<=9;d++){
+    const p=f[d]??10,hot=p>=13,cold=p<=8;
+    const col=hot?'var(--green)':cold?'var(--red)':'var(--muted)';
+    const h=Math.max(3,(p/22)*65);
+    el.innerHTML+=`<div class="fc"><span class="fp" style="color:${col}">${p.toFixed(1)}</span><div class="fb-w"><div class="fb" style="height:${h}px;background:${col}"></div></div><span class="fd">${d}</span></div>`;
+  }
+}
+function renderHeatmap(sym){
+  const f=ad[sym]?.freqMap||{};
+  const el=document.getElementById('hm'); el.innerHTML='';
+  for(let d=0;d<=9;d++){
+    const p=f[d]??10,hot=p>=13,cold=p<=8;
+    const i=Math.min(1,Math.max(0,(p-7)/10));
+    let bg,col;
+    if(hot){bg=`rgba(34,197,94,${.12+i*.55})`;col='#22c55e';}
+    else if(cold){bg=`rgba(239,68,68,${.12+(1-i)*.45})`;col='#ef4444';}
+    else{bg=`rgba(74,85,104,${.1+i*.2})`;col='#94a3b8';}
+    el.innerHTML+=`<div class="hmc" style="background:${bg};color:${col}">${d}</div>`;
+  }
+}
+function renderBubbles(sym){
+  const f=ad[sym]?.freqMap||{};
+  const c=document.getElementById('bubCvs');
+  const ctx=c.getContext('2d');
+  c.width=c.offsetWidth||280;c.height=130;
+  ctx.clearRect(0,0,c.width,c.height);
+  const W=c.width,H=c.height,cw=W/5,rh=H/2;
+  for(let d=0;d<=9;d++){
+    const p=f[d]??10,col=d%5,row=Math.floor(d/5);
+    const cx=cw*col+cw/2,cy=rh*row+rh/2;
+    const r=Math.max(7,Math.min(30,p*2.4));
+    const hot=p>=13,cold=p<=8;
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.fillStyle=hot?'rgba(34,197,94,.65)':cold?'rgba(239,68,68,.65)':'rgba(74,85,104,.45)';
+    ctx.strokeStyle=hot?'#22c55e':cold?'#ef4444':'#475569';
+    ctx.lineWidth=1.5;ctx.fill();ctx.stroke();
+    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font=`bold ${Math.max(9,r*.7)}px Inter,sans-serif`;ctx.fillText(d,cx,cy-2);
+    ctx.font=`${Math.max(7,r*.45)}px Inter,sans-serif`;ctx.fillStyle='rgba(255,255,255,.65)';
+    ctx.fillText(p.toFixed(0)+'%',cx,cy+r*.5);
+  }
+}
+function renderPyramid(sym){
+  const f100=ad[sym]?.freqMap||{},f50=ad[sym]?.freqMap25||{};
+  const c=document.getElementById('pyrCvs');
+  const ctx=c.getContext('2d');
+  c.width=c.offsetWidth||280;c.height=130;
+  ctx.clearRect(0,0,c.width,c.height);
+  const W=c.width,H=c.height;
+  const layers=[{f:f100,col:'rgba(59,130,246,.55)',y:H*.82},{f:f50,col:'rgba(34,197,94,.55)',y:H*.54},{f:f50,col:'rgba(249,115,22,.55)',y:H*.28}];
+  layers.forEach(({f,col,y})=>{
+    let mx=0,md=0;for(let d=0;d<=9;d++) if((f[d]??10)>mx){mx=f[d]??10;md=d;}
+    const w=Math.min(.95,mx/22)*W;
+    ctx.beginPath();ctx.moveTo((W-w)/2,y);ctx.lineTo((W+w)/2,y);ctx.lineTo(W/2+4,12);ctx.lineTo(W/2-4,12);ctx.closePath();
+    ctx.fillStyle=col;ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.85)';ctx.font='bold 10px Inter,sans-serif';ctx.textAlign='center';
+    ctx.fillText(`D${md}=${mx.toFixed(1)}%`,W/2,y-8);
+  });
+}
+function renderStreaks(sym){
+  const sk=ad[sym]?.streaks||{};
+  const eo=sk.evenOdd||{type:'—',length:0},hl=sk.highLow||{type:'—',length:0},sd=sk.sameDig||{digit:'—',length:0};
+  const wc=n=>n>=6?'var(--red)':n>=4?'var(--orange)':'var(--text)';
+  setT('sEO',`${eo.length}× ${eo.type}`,wc(eo.length));setW('sEOb',Math.min(100,eo.length*11));
+  setT('sHL',`${hl.length}× ${hl.type}`,wc(hl.length));setW('sHLb',Math.min(100,hl.length*11));
+  setT('sSD',`${sd.length}× (${sd.digit})`,wc(sd.length));setW('sSDt',Math.min(100,sd.length*11));
+  const sigs=[];
+  if(eo.length>=4) sigs.push(`⚡ ${eo.length}× ${eo.type} → ${eo.type==='even'?'ODD':'EVEN'} likely`);
+  if(hl.length>=4) sigs.push(`⚡ ${hl.length}× ${hl.type} → ${hl.type==='high'?'Under 5':'Over 4'} likely`);
+  document.getElementById('skSig').textContent=sigs.join('  ');
+}
+function renderDist(sym){
+  const d=ad[sym]?.distribution||{low:50,high:50};
+  const f=ad[sym]?.freqMap||{};
+  let even=0,odd=0,tot=0;
+  for(let i=0;i<=9;i++){const p=f[i]??10;tot+=p;if(i%2===0)even+=p;else odd+=p;}
+  const ep=tot?(even/tot*100).toFixed(1):50,op=tot?(odd/tot*100).toFixed(1):50;
+  setW('dLow',d.low);setT('dLowP',`${d.low.toFixed(0)}%`);
+  setW('dHigh',d.high);setT('dHighP',`${d.high.toFixed(0)}%`);
+  setW('dEven',ep);setT('dEvenP',`${ep}%`);
+  setW('dOdd',op);setT('dOddP',`${op}%`);
+}
+function renderMarkov(sym){
+  const mx=ad[sym]?.markovMatrix,sz=ad[sym]?.markovSize||0;
+  setT('mkSz',sz?`(${sz} samples)`:'(collecting…)');
+  if(!mx)return;
+  for(let i=0;i<=9;i++)for(let j=0;j<=9;j++){
+    const el=document.getElementById(`mc_${i}_${j}`);if(!el)continue;
+    const v=mx[i][j];el.textContent=v.toFixed(0);
+    el.style.background=v>=18?'rgba(34,197,94,.22)':v>=14?'rgba(34,197,94,.10)':v<=4?'rgba(239,68,68,.18)':v<=7?'rgba(239,68,68,.08)':'transparent';
+  }
+}
+function renderSignals(d){
+  const all=d.allScored||[d];
+  const list=document.getElementById('sigList');list.innerHTML='';
+  if(!all.length){list.innerHTML='<div style="color:var(--muted);font-size:11px">No EV+ signals</div>';return;}
+  for(const sig of all.slice(0,6)){
+    const cls=sigCls(sig.contractType,sig.strategy);
+    const conf=((sig.adjWinProb||sig.winProb||0)*100).toFixed(0);
+    const ev=sig.ev!==undefined?sig.ev:0;
+    const evOk=ev>0;
+    const kcls=evOk?'ev-pos':'ev-neg';
+    const bcolor=conf>=80?'var(--green)':conf>=65?'var(--yellow)':'var(--muted)';
+    list.innerHTML+=`<div class="sig-item">
+      <div class="sig-top">
+        <span class="sig-badge ${cls}">${sig.label||sig.contractType}</span>
+        <span class="ev-pill ${evOk?'ev-ok':'ev-no'}">EV ${evOk?'+':''}${(ev*100).toFixed(1)}¢</span>
+      </div>
+      <div class="sig-reason">${sig.reasoning||''}</div>
+      <div class="sig-meta">
+        <span>Win: ${conf}%</span>
+        ${sig.kelly!==undefined?`<span>Kelly: ${(sig.kelly*100).toFixed(1)}%</span>`:''}
+        <span style="color:var(--cyan)">${sig.strategy||''}</span>
+      </div>
+      <div class="cbar-w"><div class="cbar" style="width:${conf}%;background:${bcolor}"></div></div>
+    </div>`;
+  }
+}
+function sigCls(ct,strat){
+  if(strat==='markov')return'sb-markov';if(strat==='streakBreak')return'sb-streak';
+  if(ct==='DIGITDIFF')return'sb-diff';if(ct==='DIGITEVEN')return'sb-even';if(ct==='DIGITODD')return'sb-odd';
+  if(ct==='DIGITOVER')return'sb-over';if(ct==='DIGITUNDER')return'sb-under';if(ct==='DIGITMATCH')return'sb-match';
+  return'sb-diff';
+}
+
+// ── ML Panel ──────────────────────────────────────────────────
+function renderMLPanel(data){
+  const arms=data.bandit||[];
+  const div=document.getElementById('mlArms');div.innerHTML='';
+  if(!arms.length){div.innerHTML='<div style="color:var(--muted);font-size:10px">Learning — trade to train…</div>';return;}
+  for(const arm of arms.slice(0,10)){
+    const pct=(arm.mean*100).toFixed(1);
+    const col=arm.mean>=.8?'var(--green)':arm.mean>=.6?'var(--yellow)':'var(--red)';
+    const name=`${arm.strategy}:${arm.contractType.replace('DIGIT','')}`;
+    div.innerHTML+=`<div class="ml-arm">
+      <span class="ml-name">${name}</span>
+      <span class="ml-n">n=${arm.n}</span>
+      <div class="ml-bar-w"><div class="ml-bar" style="width:${pct}%;background:${col}"></div></div>
+      <span class="ml-pct" style="color:${col}">${pct}%</span>
+    </div>`;
+  }
+  // LR weights
+  const lr=data.logReg;
+  if(lr&&lrChart){
+    const ws=lr.weights.slice(1);
+    lrChart.data.datasets[0].data=ws;
+    lrChart.data.datasets[0].backgroundColor=ws.map(w=>w>=0?'rgba(34,197,94,.45)':'rgba(239,68,68,.45)');
+    lrChart.data.datasets[0].borderColor=ws.map(w=>w>=0?'#22c55e':'#ef4444');
+    lrChart.update('none');
+    setT('lrNote',`Training: ${lr.n} samples${lr.trained?' ✓ Active':' (learning…)'}`);
+  }
+  // Exploration
+  const eps=data.eps!==undefined?`ε=${(data.eps*100).toFixed(1)}%`:'';
+  setT('mlEps',eps);
+  const lrN=data.logReg?.n||0;
+  const dot=document.getElementById('dML');
+  dot.className=`dot${lrN>=15?' ok':''}`;
+  setT('lML',lrN>=15?`Active (${lrN} samples)`:`Learning (${lrN}/15)`);
+  setT('mML',lrN>=15?'Active ✓':'Training…');
+}
+
+// ── Equity chart ──────────────────────────────────────────────
+function updateEqChart(curve){
+  if(!eqChart||!curve.length)return;
+  eqChart.data.labels=curve.map(p=>new Date(p.ts).toLocaleTimeString());
+  eqChart.data.datasets[0].data=curve.map(p=>p.pnl);
+  const last=curve[curve.length-1]?.pnl||0;
+  eqChart.data.datasets[0].borderColor=last>=0?'#22c55e':'#ef4444';
+  eqChart.data.datasets[0].backgroundColor=last>=0?'rgba(34,197,94,.06)':'rgba(239,68,68,.06)';
+  eqChart.update('none');
+  setT('eqNote',`Net P&L: ${last>=0?'+':''}$${last.toFixed(2)}`);
+}
+
+function renderAll(sym){
+  renderFreqBars(sym);renderHeatmap(sym);renderBubbles(sym);renderPyramid(sym);
+  renderStreaks(sym);renderDist(sym);renderMarkov(sym);
+  const d=ad[sym];
+  const r=d?.regime||'unknown';
+  const badge=document.getElementById('regimeBadge');
+  badge.textContent=r.replace('_',' ');badge.className=`regime-badge regime-${r}`;
+  const tc=d?.tickCount||0;
+  setT('sigReason',tc<100?`Collecting ${sym}: ${tc}/100 ticks…`:(`${sym} · ${tc} ticks · Last: ${d?.lastDigit??'—'}`));
+}
+
+// ── Socket events ──────────────────────────────────────────────
+socket.on('connect',    ()=>setDot('Conn',true,'Connected'));
+socket.on('disconnect', ()=>setDot('Conn',false,'Disconnected'));
+
+socket.on('botStatus', d=>{
+  setDot('Conn',!!d.connected,d.connected?'Connected':'Disconnected');
+  setDot('Auth',!!d.authorized,d.authorized?'Authorized':'Unauthorized');
+  setDot('Trade',!!d.trading,d.trading?'Trading ON':'Trading OFF');
+  setT('lMode',d.mode||'demo');
+  document.getElementById('btnStart').disabled=!!d.trading;
+  document.getElementById('btnStop').disabled=!d.trading;
+  if(d.haltReason){showAlert('alertHalt',`⚠ ${d.haltReason}`);}
+});
+
+socket.on('balance',   d=>{ setT('mBal',`$${d.balance.toFixed(2)}`); updateRiskUI({balance:d.balance}); });
+socket.on('riskStats', updateRiskUI);
+
+socket.on('analysis', d=>{
+  ad[d.sym]=d;
+  if(d.sym===activeSym) renderAll(activeSym);
+});
+
+socket.on('signal', d=>{
+  if(d.sym===activeSym){ renderSignals(d); setT('sigReason',`${d.label} — ${d.reasoning||''}`); }
+  setT('mEV', d.ev!==undefined?`${d.ev>0?'+':''}${(d.ev*100).toFixed(1)}¢`:'—');
+  addLog('info',`[${d.sym}] ⚡ ${d.label} EV=${d.ev!==undefined?(d.ev>0?'+':'')+(d.ev*100).toFixed(1)+'¢':'?'} conf=${((d.adjWinProb||0)*100).toFixed(0)}%`);
+});
+
+socket.on('trade', d=>{
+  if(d.action==='close'){
+    totalTrades++;if(d.isWin)totalWins++;
+    if(d.ev!==undefined) totalEV=(totalEV*(totalTrades-1)+d.ev)/totalTrades;
+    const wr=totalTrades?((totalWins/totalTrades)*100).toFixed(1):'—';
+    setT('mWR',`${wr}%`);setT('mTrades',totalTrades);
+    setT('dEV',`${(totalEV*100).toFixed(2)}¢`);
+    if(d.riskStats) updateRiskUI(d.riskStats);
+    updateDailyStats(d.riskStats);
+  }
+  prependTrade(d);
+  addLog(d.isWin?'info':'warn',`[${d.sym||d.symbol}] ${d.isWin?'✅':'❌'} ${d.label} $${(d.profit||0).toFixed(2)}`);
+});
+
+socket.on('equityCurve', updateEqChart);
+socket.on('mlStats',     d=>renderMLPanel(d));
+socket.on('dailyStats',  updateDailyStats);
+socket.on('recentTrades',ts=>{
+  const b=document.getElementById('trTbl');b.innerHTML='';let w=0;
+  ts.forEach(t=>{const win=t.isWin===true||t.profit>0;if(win)w++;appendTrade(buildRow(t));});
+  totalTrades=ts.filter(t=>t.status==='closed').length;totalWins=w;
+  if(totalTrades) setT('mWR',`${((totalWins/totalTrades)*100).toFixed(1)}%`);
+  setT('mTrades',totalTrades);
+});
+
+socket.on('alert', d=>{
+  if(d.type==='circuitBreaker') showAlert('alertCB',`🔴 Circuit breaker (${d.sym}): ${d.reason}`);
+  if(d.type==='circuitReset')   hideAlert('alertCB');
+  addLog('warn',`Alert: ${d.type} [${d.sym||''}] ${d.reason||''}`);
+});
+
+socket.on('regimeChange', d=>addLog('info',`[${d.sym}] Regime → ${d.regime}`));
+socket.on('thresholdAdapt', d=>addLog('warn',`Thresholds adapted: cold=${d.coldThreshold} hot=${d.hotThreshold}`));
+socket.on('log', d=>addLog(d.level,d.msg));
+socket.on('apiError', d=>addLog('error',`API [${d.code}]: ${d.message}`));
+
+// ── Risk UI ────────────────────────────────────────────────────
+function updateRiskUI(s){
+  if(!s)return;
+  if(s.balance!==undefined){setT('rBal',`$${(s.balance||0).toFixed(2)}`);setT('mBal',`$${(s.balance||0).toFixed(2)}`);}
+  if(s.currentStake!==undefined) setT('rStake',`$${(s.currentStake||0).toFixed(2)}`);
+  if(s.mode!==undefined) setT('rMode',s.mode);
+  if(s.dailyTrades!==undefined) setT('rTrades',s.dailyTrades);
+  if(s.sessionPnL!==undefined){
+    const p=s.sessionPnL;
+    const e=document.getElementById('rPnl');if(e){e.textContent=`${p>=0?'+':''}$${p.toFixed(2)}`;e.className=`sb-val ${p>=0?'pos':'neg'}`;}
+    setT('mPnl',`${p>=0?'+':''}$${p.toFixed(2)}`);
+    const me=document.getElementById('mPnl');if(me) me.className=`metric-val ${p>=0?'pos':'neg'}`;
+  }
+  if(s.dailyLoss!==undefined) setT('rDLoss',`$${(s.dailyLoss||0).toFixed(2)}`);
+  if(s.dailyLossLimit!==undefined) setT('rLimit',`$${(s.dailyLossLimit||0).toFixed(2)}`);
+  if(s.consWins!==undefined&&s.consLoss!==undefined) setT('rWL',`${s.consWins}W / ${s.consLoss}L`);
+  if(s.halted) showAlert('alertHalt',`⚠ ${s.haltReason||'Halted'}`);
+  else hideAlert('alertHalt');
+}
+function updateDailyStats(s){
+  if(!s)return;
+  if(s.total!==undefined) setT('dTotal',s.total);
+  const t=s.total||0,w=s.wins||0;
+  if(t) setT('dWR',`${((w/t)*100).toFixed(1)}%`);
+  if(s.netPnl!==undefined){const e=document.getElementById('dPnl');if(e){e.textContent=`${s.netPnl>=0?'+':''}$${(s.netPnl||0).toFixed(2)}`;e.className=`sb-val ${s.netPnl>=0?'pos':'neg'}`;}}
+}
+
+// ── Trade table ────────────────────────────────────────────────
+function prependTrade(d){const b=document.getElementById('trTbl');b.insertBefore(buildRow(d),b.firstChild);while(b.children.length>60)b.removeChild(b.lastChild);}
+function appendTrade(tr){document.getElementById('trTbl').appendChild(tr);}
+function buildRow(d){
+  const win=d.isWin===true||d.profit>0;
+  const pnl=parseFloat(d.profit||0);
+  const type=(d.contractType||'').replace('DIGIT','')+(d.barrier!=null?' '+d.barrier:'');
+  const st=d.status||(d.action==='open'?'open':win?'won':'lost');
+  const ev=d.ev!==undefined?`${d.ev>0?'+':''}${(d.ev*100).toFixed(1)}¢`:'—';
+  const wp=d.adjWinProb!==undefined?`${((d.adjWinProb)*100).toFixed(0)}%`:d.winProb!==undefined?`${((d.winProb)*100).toFixed(0)}%`:'—';
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td>${d.ts?new Date(d.ts).toLocaleTimeString():'—'}</td><td>${d.sym||d.symbol||'—'}</td><td>${type}</td><td style="color:var(--cyan);font-size:10px">${d.strategy||'—'}</td><td>$${parseFloat(d.stake||0).toFixed(2)}</td><td class="${d.ev>0?'pos':'neg'}">${ev}</td><td>${wp}</td><td class="${pnl>=0?'pos':'neg'}">${pnl>=0?'+':''}$${pnl.toFixed(2)}</td><td><span class="badge badge-${st}">${st.toUpperCase()}</span></td>`;
+  return tr;
+}
+
+// ── Log feed ───────────────────────────────────────────────────
+function addLog(level,msg){
+  const f=document.getElementById('lFeed');
+  const e=document.createElement('div');e.className=`fi ${level}`;
+  e.textContent=`${new Date().toLocaleTimeString()} ${msg}`;
+  f.insertBefore(e,f.firstChild);while(f.children.length>80)f.removeChild(f.lastChild);
+}
+
+// ── Utilities ──────────────────────────────────────────────────
+function setDot(id,ok,label){const d=document.getElementById(`d${id}`),l=document.getElementById(`l${id}`);if(d)d.className=`dot${ok?' ok':''}`;if(l)l.textContent=label;}
+function setT(id,v,col){const e=document.getElementById(id);if(!e)return;e.textContent=v;if(col)e.style.color=col;}
+function setW(id,pct){const e=document.getElementById(id);if(e)e.style.width=`${Math.min(100,Math.max(0,pct))}%`;}
+function showAlert(id,msg){const e=document.getElementById(id);if(e){e.style.display='block';e.textContent=msg;}}
+function hideAlert(id){const e=document.getElementById(id);if(e)e.style.display='none';}
+
+// ── Tabs ───────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');activeSym=t.dataset.sym;renderAll(activeSym);
+}));
+document.getElementById('btnStart').addEventListener('click',()=>socket.emit('cmd:start'));
+document.getElementById('btnStop').addEventListener('click', ()=>socket.emit('cmd:stop'));
+window.addEventListener('resize',()=>{renderBubbles(activeSym);renderPyramid(activeSym);});
+
+renderAll('R_10');
+</script>
+</body>
+</html>
